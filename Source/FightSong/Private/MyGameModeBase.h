@@ -13,5 +13,7 @@ UCLASS()
 class FIGHTSONG_API AMyGameModeBase : public AGameModeBase
 {
 	GENERATED_BODY()
+public :
+	AMyGameModeBase();
 	
 };
