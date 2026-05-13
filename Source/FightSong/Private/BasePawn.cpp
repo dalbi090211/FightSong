@@ -27,55 +27,74 @@ ABasePawn::ABasePawn()
 	CapsuleComp = CreateDefaultSubobject<UCapsuleComponent>(TEXT("Capsule Collider"));
 	RootComponent = CapsuleComp;
 	
-	BaseMesh = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("Base Mesh"));
+	BaseMesh = CreateDefaultSubobject<USkeletalMeshComponent>(TEXT("Base Mesh"));
 	BaseMesh->SetupAttachment(CapsuleComp);
-	
-	ProjectileSpawnPoint = CreateDefaultSubobject<USceneComponent>(TEXT("Spawn Point"));
-	ProjectileSpawnPoint->SetupAttachment(BaseMesh);
 }
 
 void ABasePawn::Tick(float DeltaTime)
 {
 	Super::Tick(DeltaTime);
-	
-	if (!MoveDirection.IsNearlyZero()) {
-		MoveDirection.Normalize();
-		AddActorLocalOffset(MoveDirection * DeltaTime * MoveSpeed);
+    
+	// 이동 방향 계산 (카메라 기준)
+	if (!InputDirection.IsNearlyZero())
+	{
+		const FRotator YawRot(0, GetControlRotation().Yaw, 0);
+		const FVector Forward = FRotationMatrix(YawRot).GetUnitAxis(EAxis::X);
+		const FVector Right   = FRotationMatrix(YawRot).GetUnitAxis(EAxis::Y);
+        
+		const FVector WorldMoveDir = (Forward * InputDirection.X + Right * InputDirection.Y).GetSafeNormal();
+        
+		// 이동
+		AddActorWorldOffset(WorldMoveDir * MoveSpeed * DeltaTime, true);
+        
+		// 캐릭터가 이동 방향을 보게 (Pawn 자체를 회전, 메쉬 말고)
+		const FRotator TargetRot = WorldMoveDir.Rotation();
+		const FRotator CurRot    = GetActorRotation();
+		const FRotator NewRot    = FMath::RInterpTo(CurRot, FRotator(0, TargetRot.Yaw, 0), DeltaTime, RotSpeed);
+		SetActorRotation(NewRot);
 	}
+    
+	InputDirection = FVector::ZeroVector;
 
-	APlayerController* TankPlayerController = Cast<APlayerController>(GetController());
-	if (TankPlayerController != nullptr) {
-		FHitResult HitResult;
-		if (TankPlayerController->GetHitResultUnderCursor(
-			ECollisionChannel::ECC_Visibility, false, HitResult
-		)) {
-			FVector Start = FVector::ZeroVector;
-			FVector End = HitResult.ImpactPoint;
+	ApplyGravity(DeltaTime);
+}
 
-			DrawDebugSphere(
-				GetWorld(),
-				HitResult.ImpactPoint,
-				20,
-				16,
-				FColor::Blue);
-			LookAtTarget(HitResult.ImpactPoint, DeltaTime * RotSpeed);
-		}
+void ABasePawn::ApplyGravity(float DeltaTime)
+{
+	// 중력 누적
+	VerticalVelocity -= GravityScale * DeltaTime;
+    
+	// 수직 이동 적용 (sweep으로 충돌 감지)
+	FHitResult Hit;
+	AddActorWorldOffset(FVector(0, 0, VerticalVelocity * DeltaTime), true, &Hit);
+    
+	// 땅에 부딪혔으면 속도 0으로
+	if (Hit.bBlockingHit && VerticalVelocity < 0)
+	{
+		VerticalVelocity = 0.f;
+		bIsGrounded = true;
+	}
+	else
+	{
+		bIsGrounded = false;
 	}
 }
 
 void ABasePawn::SetupPlayerInputComponent(UInputComponent* PlayerInputComponent)
 {
 	Super::SetupPlayerInputComponent(PlayerInputComponent);
-	PlayerInputComponent->BindAxis("FB", this, &ABasePawn::FBMove);
+	PlayerInputComponent->BindAxis("Turn", this, &APawn::AddControllerYawInput);
+	PlayerInputComponent->BindAxis("LookUp", this, &APawn::AddControllerPitchInput);
 	PlayerInputComponent->BindAxis("LB", this, &ABasePawn::LBMove);
+	PlayerInputComponent->BindAxis("FB", this, &ABasePawn::FBMove);
 }
 
 void ABasePawn::FBMove(float Value)
 {
-	MoveDirection.X = Value;
+	InputDirection.X = Value;
 }
 
 void ABasePawn::LBMove(float Value)
 {
-	MoveDirection.Y = Value;
+	InputDirection.Y = Value;
 }
