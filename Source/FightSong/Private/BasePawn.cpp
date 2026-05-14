@@ -3,6 +3,16 @@
 #include "Components/StaticMeshComponent.h"
 #include "Components/CapsuleComponent.h"
 
+ABasePawn::ABasePawn()
+{
+	PrimaryActorTick.bCanEverTick = true;
+	CapsuleComp = CreateDefaultSubobject<UCapsuleComponent>(TEXT("Capsule Collider"));
+	RootComponent = CapsuleComp;
+	
+	BaseMesh = CreateDefaultSubobject<USkeletalMeshComponent>(TEXT("Base Mesh"));
+	BaseMesh->SetupAttachment(CapsuleComp);
+}
+
 void ABasePawn::BeginPlay()
 {
 	Super::BeginPlay();
@@ -21,21 +31,11 @@ void ABasePawn::LookAtTarget(FVector TargetPoint, float Lerp)
 	BaseMesh->SetRelativeRotation(NewRot);
 }
 
-ABasePawn::ABasePawn()
-{
-	PrimaryActorTick.bCanEverTick = true;
-	CapsuleComp = CreateDefaultSubobject<UCapsuleComponent>(TEXT("Capsule Collider"));
-	RootComponent = CapsuleComp;
-	
-	BaseMesh = CreateDefaultSubobject<USkeletalMeshComponent>(TEXT("Base Mesh"));
-	BaseMesh->SetupAttachment(CapsuleComp);
-}
-
 void ABasePawn::Tick(float DeltaTime)
 {
 	Super::Tick(DeltaTime);
+	
     
-	// 이동 방향 계산 (카메라 기준)
 	if (!InputDirection.IsNearlyZero())
 	{
 		const FRotator YawRot(0, GetControlRotation().Yaw, 0);
@@ -44,19 +44,29 @@ void ABasePawn::Tick(float DeltaTime)
         
 		const FVector WorldMoveDir = (Forward * InputDirection.X + Right * InputDirection.Y).GetSafeNormal();
         
-		// 이동
-		AddActorWorldOffset(WorldMoveDir * MoveSpeed * DeltaTime, true);
+		CurrentVelocity = WorldMoveDir * MoveSpeed;
         
-		// 캐릭터가 이동 방향을 보게 (Pawn 자체를 회전, 메쉬 말고)
+		AddActorWorldOffset(CurrentVelocity * DeltaTime, true);
+        
 		const FRotator TargetRot = WorldMoveDir.Rotation();
-		const FRotator CurRot    = GetActorRotation();
-		const FRotator NewRot    = FMath::RInterpTo(CurRot, FRotator(0, TargetRot.Yaw, 0), DeltaTime, RotSpeed);
+		const FRotator NewRot = FMath::RInterpTo(GetActorRotation(), 
+												  FRotator(0, TargetRot.Yaw, 0), 
+												  DeltaTime, RotSpeed);
 		SetActorRotation(NewRot);
+	}
+	else
+	{
+		// ✅ 입력 없으면 속도도 0
+		CurrentVelocity = FVector::ZeroVector;
 	}
     
 	InputDirection = FVector::ZeroVector;
-
 	ApplyGravity(DeltaTime);
+    
+	if (RootComponent)
+	{
+		RootComponent->ComponentVelocity = CurrentVelocity;
+	}
 }
 
 void ABasePawn::ApplyGravity(float DeltaTime)
@@ -78,23 +88,4 @@ void ABasePawn::ApplyGravity(float DeltaTime)
 	{
 		bIsGrounded = false;
 	}
-}
-
-void ABasePawn::SetupPlayerInputComponent(UInputComponent* PlayerInputComponent)
-{
-	Super::SetupPlayerInputComponent(PlayerInputComponent);
-	PlayerInputComponent->BindAxis("Turn", this, &APawn::AddControllerYawInput);
-	PlayerInputComponent->BindAxis("LookUp", this, &APawn::AddControllerPitchInput);
-	PlayerInputComponent->BindAxis("LB", this, &ABasePawn::LBMove);
-	PlayerInputComponent->BindAxis("FB", this, &ABasePawn::FBMove);
-}
-
-void ABasePawn::FBMove(float Value)
-{
-	InputDirection.X = Value;
-}
-
-void ABasePawn::LBMove(float Value)
-{
-	InputDirection.Y = Value;
 }

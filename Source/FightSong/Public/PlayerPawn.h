@@ -18,6 +18,13 @@ private :
 	UPROPERTY(VisibleAnywhere, Category = "Components")
 	class UCameraComponent* Camera;
 
+	
 public:
 	APlayerPawn();
+	
+	void FBMove(float Value);
+	void LBMove(float Value);
+	
+protected:
+	virtual void SetupPlayerInputComponent(UInputComponent* PlayerInputComponent) override;
 };

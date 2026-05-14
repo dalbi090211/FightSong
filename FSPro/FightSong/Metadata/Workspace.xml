@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<objects serializationModel="Studio.02.03.00">
+	<object class="Workspace" id="{e4746f46-92bf-4980-8af9-73ffad3188f2}">
+		<property name="builtBanksOutputDirectory">
+			<value>../../../workspace/unreal/FightSong/Content/FMOD</value>
+		</property>
+		<relationship name="masterEventFolder">
+			<destination>{0ae89d4d-f986-4a21-a400-9c0bdf9c6602}</destination>
+		</relationship>
+		<relationship name="masterTagFolder">
+			<destination>{ca910b35-2a26-4bf6-980b-ea7d6751838d}</destination>
+		</relationship>
+		<relationship name="masterEffectPresetFolder">
+			<destination>{ddde81e7-e2b9-4819-b2cb-58102f685db3}</destination>
+		</relationship>
+		<relationship name="masterParameterPresetFolder">
+			<destination>{35475770-90d6-4852-a340-59b556ff8faf}</destination>
+		</relationship>
+		<relationship name="masterBankFolder">
+			<destination>{3fb90228-60d6-44fa-b39d-7b55209053fa}</destination>
+		</relationship>
+		<relationship name="masterSandboxFolder">
+			<destination>{c4dae007-e8a2-463f-b1fc-ec4c8eabf70a}</destination>
+		</relationship>
+		<relationship name="masterAssetFolder">
+			<destination>{b27b1a63-4056-4882-a091-162572b68d3f}</destination>
+		</relationship>
+		<relationship name="mixer">
+			<destination>{9d8b87ae-9457-4116-b792-3fa6735c8035}</destination>
+		</relationship>
+		<relationship name="profilerSessionFolder">
+			<destination>{8c0fc7ed-7a72-436d-9045-80932dcf55ff}</destination>
+		</relationship>
+		<relationship name="platforms">
+			<destination>{d5510700-ece5-4e2a-8a92-9293669cb890}</destination>
+		</relationship>
+	</object>
+</objects>
