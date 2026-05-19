@@ -4,6 +4,7 @@
 
 #include "CoreMinimal.h"
 #include "FMODBlueprintStatics.h"
+#include "MusicLibrary.h"
 #include "Subsystems/GameInstanceSubsystem.h"
 #include "MusicSubSystem.generated.h"
 
@@ -18,6 +19,9 @@ public:
     
 	UFUNCTION(BlueprintCallable, Category="Music")
 	void PlayBGM(UFMODEvent* Event, float BPM);
+	
+	UFUNCTION(BlueprintCallable, Category="Music")
+	void PlayTitleBGM();
     
 	UFUNCTION(BlueprintCallable, Category="Music")
 	void StopBGM();
@@ -27,6 +31,9 @@ public:
     
 	UFUNCTION(BlueprintCallable, Category="Music")
 	float GetTimeToNextBeat() const;
+	
+	UFUNCTION(BlueprintCallable)
+	UMusicLibrary* GetCommonLibrary() const { return CommonLibrary; }
     
 private:
 	UPROPERTY()

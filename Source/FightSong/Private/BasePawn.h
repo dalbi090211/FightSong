@@ -4,6 +4,8 @@
 #include "GameFramework/Pawn.h"
 #include "BasePawn.generated.h"
 
+class UHealthComponent;
+
 UCLASS()
 class FIGHTSONG_API ABasePawn : public APawn
 {
@@ -26,13 +28,26 @@ private :
 	float GravityScale = 980.f;  // cm/s² (UE 기본 중력값에 가까움)
 	
 	bool bIsGrounded = false;
-	
 	float VerticalVelocity = 0.f;  // 현재 수직 속도
+	
+	void ResultMoveOffset(float DeltaTime);
 	
 protected : 
 	
 	float MoveSpeed = 600.0f;
 	float RotSpeed = 10.0f;
+	
+	UFUNCTION(BlueprintCallable)
+	void OnAttackHit();
+	
+	UFUNCTION(BlueprintCallable)
+	void PlayHitReaction(FName HitBoneName);
+	
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Animation")
+	TMap<FName, UAnimMontage*> HittedBoneMap;
+	
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Movement")
+	bool bIsAttacking = false;
 	
 	UPROPERTY(EditAnywhere, Category="Movement")
 	FVector InputDirection  = FVector::ZeroVector;
@@ -46,6 +61,15 @@ protected :
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Components")
 	FVector CurrentVelocity = FVector::ZeroVector;
 	
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Components")
+	TObjectPtr<UHealthComponent> HealthComp;
+
+	UFUNCTION(BlueprintCallable)
+	virtual void HandleDeath();
+	
+	UFUNCTION(BlueprintCallable)
+	virtual void HandleHealthChanged(float NewHealth, float MaxHealth);
+
 public :
 	ABasePawn();
 	virtual void BeginPlay() override;

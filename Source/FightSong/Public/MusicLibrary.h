@@ -32,6 +32,9 @@ public:
 	FMusicEntry TitleBGM;
     
 	UPROPERTY(EditAnywhere, Category="Music")
+	TArray<FMusicEntry> MusicList;
+	
+	UPROPERTY(EditAnywhere, Category="Music")
 	FMusicEntry ResultBGM;
     
 };

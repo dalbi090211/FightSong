@@ -1,6 +1,7 @@
 ﻿
 #include "FightSong/Public/PlayerPawn.h"
 
+#include "MyGameModeBase.h"
 #include "Camera/CameraComponent.h"
 #include "GameFramework/SpringArmComponent.h"
 
@@ -17,6 +18,24 @@ APlayerPawn::APlayerPawn()
 	Camera->bUsePawnControlRotation = false;
 }
 
+void APlayerPawn::HandleDeath()
+{
+	Super::HandleDeath();
+	if (AMyGameModeBase* Gm = Cast<AMyGameModeBase>(GetWorld()->GetAuthGameMode()))
+	{
+		Gm->OnPlayerDied(); // BP로 넘김
+	}
+}
+
+void APlayerPawn::HandleHealthChanged(float NewHealth, float MaxHealth)
+{
+	Super::HandleHealthChanged(NewHealth, MaxHealth);
+	if (AMyGameModeBase* Gm = Cast<AMyGameModeBase>(GetWorld()->GetAuthGameMode()))
+	{
+		Gm->OnPlayerHealthChanged(); // BP로 넘김
+	}
+}
+
 void APlayerPawn::SetupPlayerInputComponent(UInputComponent* PlayerInputComponent)
 {
 	Super::SetupPlayerInputComponent(PlayerInputComponent);
@@ -24,6 +43,7 @@ void APlayerPawn::SetupPlayerInputComponent(UInputComponent* PlayerInputComponen
 	PlayerInputComponent->BindAxis("LookUp", this, &APawn::AddControllerPitchInput);
 	PlayerInputComponent->BindAxis("LB", this, &APlayerPawn::LBMove);
 	PlayerInputComponent->BindAxis("FB", this, &APlayerPawn::FBMove);
+	PlayerInputComponent->BindAction("Attack", IE_Pressed, this, &APlayerPawn::LAttack);
 }
 
 void APlayerPawn::FBMove(float Value)

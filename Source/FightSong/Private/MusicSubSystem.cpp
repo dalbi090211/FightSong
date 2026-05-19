@@ -1,12 +1,10 @@
 #include "MusicSubSystem.h"
-#include "fmod_studio.hpp"  // raw FMOD API
+// #include "fmod_studio.hpp"  // raw FMOD API
 
 void UMusicSubSystem::PlayBGM(UFMODEvent* Event, float BPM)
 {
-	if (!Event) return;
-    
 	CurrentBPM = BPM;
-	CurrentInstance = UFMODBlueprintStatics::PlayEvent2D(this, Event, true);
+	CurrentInstance = UFMODBlueprintStatics::PlayEvent2D(GetWorld(), Event, true);
 	bIsPlaying = true;
 }
 
@@ -44,10 +42,21 @@ float UMusicSubSystem::GetTimeToNextBeat() const
 void UMusicSubSystem::Initialize(FSubsystemCollectionBase& Collection)
 {
 	Super::Initialize(Collection);
+	CommonLibrary = LoadObject<UMusicLibrary>(nullptr, TEXT("/Game/Assets/MusicLibrary.MusicLibrary"));
 }
 
 void UMusicSubSystem::Deinitialize()
 {
 	StopBGM();
 	Super::Deinitialize();
+}
+
+void UMusicSubSystem::PlayTitleBGM()
+{
+	if (!CommonLibrary)
+	{
+		UE_LOG(LogTemp, Error, TEXT("CommonLibrary null"));
+		return;
+	}
+	PlayBGM(CommonLibrary->TitleBGM.Event, CommonLibrary->TitleBGM.BPM);
 }
