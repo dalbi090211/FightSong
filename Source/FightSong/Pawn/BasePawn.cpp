@@ -1,8 +1,8 @@
 ﻿#include "BasePawn.h"
 
-#include "HealthComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Components/CapsuleComponent.h"
+#include "FightSong/Components/HealthComponent.h"
 #include "Kismet/GameplayStatics.h"
 
 
@@ -27,6 +27,7 @@ void ABasePawn::BeginPlay()
 		HealthComp->OnDeath.AddDynamic(this, &ABasePawn::HandleDeath);
 	}
 	OnPawnBeginPlay.Broadcast(this);
+	AnimInst = BaseMesh->GetAnimInstance();
 }
 
 void ABasePawn::HandleDeath()
@@ -155,10 +156,7 @@ void ABasePawn::PlayHitReaction(FName HitBoneName)
 	{
 		if (UAnimMontage** Found = HittedBoneMap.Find(CurrentBone))
 		{
-			if (UAnimInstance* AnimInst = BaseMesh->GetAnimInstance())
-			{
-				AnimInst->Montage_Play(*Found);
-			}
+			AnimInst->Montage_Play(*Found);
 			return;
 		}
 		CurrentBone = BaseMesh->GetParentBone(CurrentBone);

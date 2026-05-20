@@ -37,6 +37,9 @@ protected :
 	float MoveSpeed = 600.0f;
 	float RotSpeed = 10.0f;
 	
+	UPROPERTY()
+	UAnimInstance* AnimInst;
+	
 	UFUNCTION(BlueprintCallable)
 	void OnAttackHit();
 	
