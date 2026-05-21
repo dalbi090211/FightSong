@@ -3,7 +3,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
-#include "FightSong/Private/BasePawn.h"
+#include "FightSong/Pawn/BasePawn.h"
 #include "PlayerPawn.generated.h"
 
 UCLASS()

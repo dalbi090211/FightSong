@@ -32,19 +32,37 @@ private:
 	virtual void IdleMove(float DeltaTime);
 	
 	UFUNCTION(BlueprintCallable)
-	virtual void TeaBaggingMove();
+	virtual void TeaBaggingMove(float DeltaTime);
 	
 	UPROPERTY(EditAnywhere, Category="Enemy")
-	float ViewMaxRadius = 2000.f;
+	float ViewMinRadius = 450.f;
 	
 	UPROPERTY(EditAnywhere, Category="Enemy")
-	float FoolMoveRadius = 100.0f;
+	float ViewMaxRadius = 650.f;
+	
+	//Follow Move ----------------------------------------------------------
+	FVector FollowTargetLocation;
+	UPROPERTY(EditAnywhere, Category="Enemy")
+	float FollowMoveSpeed = 600.0f;
+	
+	void EnterFollowMove();
+	
+	//Fool Move ------------------------------------------------------------
+	
+	UFUNCTION(BlueprintCallable)
+	virtual void FoolMove(float DeltaTime);
 	
 	UPROPERTY(EditAnywhere, Category="Enemy")
-	float FoolMoveSpeed = 100.0f;
+	float FoolMoveRadius = 600.0f;
 	
+	UPROPERTY(EditAnywhere, Category="Enemy")
+	float FoolMoveSpeed = 200.0f;
+	
+	void EnterFoolMove();
 	float FoolMoveTimer = 0.f;
 	FRotator FoolTargetRot;
+	
+	void setRotateToTarget(float DeltaTime);
 
 protected:
 	
@@ -56,9 +74,6 @@ protected:
 	UAnimMontage* AttackMontage;
 	
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Animation")
-	UAnimMontage* FoolMoveMontage;
-	
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Animation")
 	UAnimMontage* IdleMontage;
 	
 	UPROPERTY()
@@ -66,20 +81,17 @@ protected:
 	
 	virtual void HandleDeath() override;
 	virtual void HandleHealthChanged(float NewHealth, float MaxHealth) override;
+	virtual void ResultMoveOffset(float DeltaTime) override;
 	
-	UFUNCTION(BlueprintCallable)
-	virtual void FoolMove();
 	
 	UFUNCTION(BlueprintCallable)
 	virtual void AttackMove() 
 	{
-		UE_LOG(LogTemp, Warning, TEXT("AttackMove Invalid Access"));
 	}
 	
 	UFUNCTION(BlueprintCallable)
 	virtual void HittedMove() 
 	{
-		UE_LOG(LogTemp, Warning, TEXT("HittedMove Invalid Access"));
 	}
 	
 public : 
@@ -91,11 +103,11 @@ public :
 	UPROPERTY(EditAnywhere, BlueprintReadWrite)
 	EEnemyState state = EEnemyState::Idle;
 	
-	UFUNCTION(BlueprintCallable)
-	void StateChange(EEnemyState state)
-	{
-		this->state = state;
-	};
+	UPROPERTY(BlueprintReadOnly)
+	float MoveForward;
+
+	UPROPERTY(BlueprintReadOnly)
+	float MoveRight;
 	
 	//가만히 있게 만들려면 나중에 none으로만 변경하고 idle 재생하다고 변경
 	UFUNCTION(BlueprintCallable)

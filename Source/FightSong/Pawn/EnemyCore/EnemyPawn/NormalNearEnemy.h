@@ -12,12 +12,5 @@ public:
 	
 	
 protected:
-	UFUNCTION(BlueprintCallable)
-	virtual bool IdleMove();
 	
-	UFUNCTION(BlueprintCallable)
-	virtual bool AttackMove();
-	
-	UFUNCTION(BlueprintCallable)
-	virtual bool HittedMove();
 };

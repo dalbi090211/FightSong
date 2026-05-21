@@ -11,8 +11,6 @@ class FIGHTSONG_API ABasePawn : public APawn
 {
 	GENERATED_BODY()
 private :
-	void LookAtTarget(FVector TargetPoint, float Lerp);
-	void ApplyGravity(float DeltaTime);
 	
 	// 튜닝 파라미터 (장르별로 바꿀 값들)
 	UPROPERTY(EditAnywhere, Category="Movement")
@@ -30,9 +28,12 @@ private :
 	bool bIsGrounded = false;
 	float VerticalVelocity = 0.f;  // 현재 수직 속도
 	
-	void ResultMoveOffset(float DeltaTime);
 	
 protected : 
+	
+	virtual void ResultMoveOffset(float DeltaTime);
+	virtual void LookAtTarget(FVector TargetPoint, float Lerp);
+	virtual void ApplyGravity(float DeltaTime);
 	
 	float MoveSpeed = 600.0f;
 	float RotSpeed = 10.0f;
