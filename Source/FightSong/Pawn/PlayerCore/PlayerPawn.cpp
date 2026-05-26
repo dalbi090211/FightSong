@@ -1,8 +1,9 @@
 ﻿
 
 #include "PlayerPawn.h"
+
 #include "Camera/CameraComponent.h"
-#include "FightSong/GameModeBase/MyGameModeBase.h"
+#include "FightSong/GameCore/MyGameModeBase.h"
 #include "GameFramework/SpringArmComponent.h"
 
 APlayerPawn::APlayerPawn()

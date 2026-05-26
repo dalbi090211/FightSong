@@ -48,6 +48,12 @@ private :
 	const float MinDistance = 100.f;     // 액터 간 최소 보장 간격
 	const int32 MaxAttempts = 50;
 	
+	int AttackerSize = 2;
+	TArray<ABaseNearEnemy*> AttackerList; // 현재 공격 중인 적 목록
+
+	float AttackTickTimer = 0.f;
+	const float AttackTickInterval = 1.f; // 매 1초마다 새 공격자 선정
+	
 public :
 	AMyGameModeBase();
 	
@@ -64,9 +70,12 @@ public :
 	void OnPlayerHealthChanged();
 	UFUNCTION(BlueprintCallable, Category = "GameFlow")
 	void StartLevel(EGameType type, FMusicEntry music);
+	
 	FVector GetSpawnPos();
 	void ResetSpawnPoints();
 	void CheckClear();
+	
+	virtual void Tick(float DeltaTime) override;
 	
 protected:
 	virtual void BeginPlay() override;

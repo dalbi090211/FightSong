@@ -50,10 +50,7 @@ protected :
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Animation")
 	TMap<FName, UAnimMontage*> HittedBoneMap;
 	
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Movement")
-	bool bIsAttacking = false;
-	
-	UPROPERTY(EditAnywhere, Category="Movement")
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Movement")
 	FVector InputDirection  = FVector::ZeroVector;
 	
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Components", meta = (AllowPrivateAccess = "true"))
@@ -78,4 +75,10 @@ public :
 	ABasePawn();
 	virtual void BeginPlay() override;
 	virtual void Tick(float DeltaTime) override;
+	
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Movement")
+	bool bIsHitting = false;
+	
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Movement")
+	bool bIsAttacking = false;
 };

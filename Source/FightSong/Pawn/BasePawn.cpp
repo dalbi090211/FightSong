@@ -89,11 +89,8 @@ void ABasePawn::Tick(float DeltaTime)
 	ApplyGravity(DeltaTime);
 	if (bIsAttacking) return;
     ResultMoveOffset(DeltaTime);
-	
-	InputDirection = FVector::ZeroVector;
+	// InputDirection = FVector::ZeroVector;
 }
-
-
 
 void ABasePawn::ApplyGravity(float DeltaTime)
 {

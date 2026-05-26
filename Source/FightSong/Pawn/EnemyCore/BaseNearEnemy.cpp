@@ -1,9 +1,18 @@
-// Fill out your copyright notice in the Description page of Project Settings.
-
-
 #include "BaseNearEnemy.h"
 
-#include "FightSong/GameModeBase/MyGameModeBase.h"
+#include "FightSong/GameCore/MyGameModeBase.h"
+
+ABaseNearEnemy::ABaseNearEnemy()
+{
+	
+}
+
+void ABaseNearEnemy::BeginPlay()
+{
+	Super::BeginPlay();
+	PC = GetWorld()->GetFirstPlayerController();
+	setRotateToTarget();
+}
 
 void ABaseNearEnemy::ResultMoveOffset(float DeltaTime)
 {
@@ -26,16 +35,6 @@ void ABaseNearEnemy::ResultMoveOffset(float DeltaTime)
 		MoveRight = 0.f;
 		CurrentVelocity = FVector::ZeroVector;
 	}
-}
-
-ABaseNearEnemy::ABaseNearEnemy()
-{
-}
-
-void ABaseNearEnemy::BeginPlay()
-{
-	Super::BeginPlay();
-	PC = GetWorld()->GetFirstPlayerController();
 }
 
 void ABaseNearEnemy::HandleDeath()
@@ -80,6 +79,16 @@ void ABaseNearEnemy::TeaBaggingMove(float DeltaTime)
 	state = EEnemyState::Null;
 }
 
+void ABaseNearEnemy::WatchingMove(float DeltaTime)
+{
+	if (StateChangeTimer <= 0.f)
+	{
+		SetIdle();
+		return;
+	}
+	StateChangeTimer -= DeltaTime;
+}
+
 void ABaseNearEnemy::EnterFoolMove()
 {
 	MoveSpeed = FoolMoveSpeed;
@@ -104,13 +113,22 @@ void ABaseNearEnemy::EnterFoolMove()
 
 	// 목표점
 	FVector TargetPoint = PlayerLocation + FVector(FMath::Cos(RandomAngle), FMath::Sin(RandomAngle), 0.f) * Radius;
-
 	FVector MoveDir = (TargetPoint - MyLocation);
 	MoveDir.Z = 0.f;
 	FoolTargetRot = MoveDir.GetSafeNormal().Rotation();
 
-	FoolMoveTimer = FMath::FRandRange(1.f, 2.f);
+	StateChangeTimer = FMath::FRandRange(1.f, 2.f);
 	state = EEnemyState::FoolMove;
+}
+
+void ABaseNearEnemy::setRotateToTarget()
+{
+	FVector PlayerLocation = PC->GetPawn()->GetActorLocation();
+	FVector Direction = (PlayerLocation - GetActorLocation());
+	Direction.Z = 0.f;
+
+	FRotator TargetRot = Direction.GetSafeNormal().Rotation();
+	SetActorRotation(FRotator(0, TargetRot.Yaw, 0));
 }
 
 void ABaseNearEnemy::setRotateToTarget(float DeltaTime)
@@ -132,50 +150,103 @@ void ABaseNearEnemy::EnterFollowMove()
 	state = EEnemyState::Follow;
 }
 
+void ABaseNearEnemy::EnterWatchingMove()
+{
+	StateChangeTimer = FMath::FRandRange(1.f, 2.f);
+	state = EEnemyState::Watching;
+}
+
+void ABaseNearEnemy::EnterAttackMove()
+{
+	setRotateToTarget();
+	StateChangeTimer = 0.f;
+	state = EEnemyState::Attack;
+	bIsAttacking = true;
+	PlayAttackMontage();
+}
+
+void ABaseNearEnemy::EnterHittedMove()
+{
+	StateChangeTimer = 0.f;
+	state = EEnemyState::Hitted;
+	bIsAttacking = false;
+	bIsHitting = true;
+}
+
+void ABaseNearEnemy::OutHittedMove()
+{
+	bIsHitting = false;
+}
+
+bool ABaseNearEnemy::checkPlayerFollow()
+{
+	FVector PlayerLocation = PC->GetPawn()->GetActorLocation();
+	FVector MyLocation = GetActorLocation();
+	float Distance = FVector::Distance(PlayerLocation, MyLocation);
+	
+	if (ViewMaxRadius < Distance)
+	{
+		EnterFollowMove();
+		return true;
+	}
+	else return false;
+}
+
+void ABaseNearEnemy::HittedMove(float DeltaTime)
+{
+	if (StateChangeTimer > HittedWait)
+	{
+		OutHittedMove();
+		SetIdle();
+		return;
+	}
+	StateChangeTimer += DeltaTime;
+}
+
 void ABaseNearEnemy::FoolMove(float DeltaTime)
 {
-	if (FoolMoveTimer <= 0.f)
+	if (checkPlayerFollow()) return;
+	
+	if (StateChangeTimer > FoolWait)
 	{
 		SetIdle();
 		return;
 	}
-	FoolMoveTimer -= DeltaTime;
+	StateChangeTimer += DeltaTime;
 	InputDirection = FoolTargetRot.Vector();
 	setRotateToTarget(DeltaTime);
 }
 
 void ABaseNearEnemy::IdleMove(float DeltaTime){
-	FVector PlayerLocation = PC->GetPawn()->GetActorLocation();
-	FVector MyLocation = GetActorLocation();
-	float Distance = FVector::Distance(PlayerLocation, MyLocation);
-			
-	if (ViewMaxRadius < Distance)
+	float Rand = FMath::FRandRange(0.f, 1.f);
+	
+	if (checkPlayerFollow()) return;
+	
+	if (Rand < 0.6f)
 	{
-		EnterFollowMove();
+		EnterWatchingMove();
+	}
+	else if (Rand < 0.7f)
+	{
+		state = EEnemyState::TeaBagging;
 	}
 	else
 	{
-		if (FMath::FRandRange(0.f, 1.f) < 0.7f)
-		{
-			state = EEnemyState::TeaBagging;
-		}
-		else
-		{
-			EnterFoolMove();
-		}
+		EnterFoolMove();
 	}
 }
 
+//만들고 나서 왜 이렇게 만들면 안되는지 깨달음.
 void ABaseNearEnemy::Tick(float DeltaTime)
 {
+	ApplyGravity(DeltaTime);
 	if (!CanMove) return;
-	
-	// *UEnum::GetValueAsString(state));
 	
 	switch (state)
 	{
 		case EEnemyState::Null : 
 			break;
+		
 		case EEnemyState::Idle:
 			IdleMove(DeltaTime);
 			break;
@@ -193,13 +264,16 @@ void ABaseNearEnemy::Tick(float DeltaTime)
 			break;
 		
 		case EEnemyState::Attack:
-			AttackMove();
+			AttackMove(DeltaTime);
 			break;
 		
 		case EEnemyState::Hitted:
-			HittedMove();
+			HittedMove(DeltaTime);
+			break;
+		
+		case EEnemyState::Watching :
+			WatchingMove(DeltaTime);
 			break;
 	}
-	
-	Super::Tick(DeltaTime);
+	ResultMoveOffset(DeltaTime);
 }

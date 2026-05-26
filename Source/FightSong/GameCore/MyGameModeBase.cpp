@@ -1,13 +1,13 @@
-// Fill out your copyright notice in the Description page of Project Settings.
-
-
 #include "MyGameModeBase.h"
+
 #include "FightSong/Pawn/PlayerCore/PlayerPawn.h"
 #include "FightSong/Sound/MusicLibrary.h"
 #include "FightSong/Sound/MusicSubSystem.h"
 
 AMyGameModeBase::AMyGameModeBase()
 {
+	PrimaryActorTick.bCanEverTick = true;
+
 	static ConstructorHelpers::FClassFinder<APlayerPawn>PawnBPClass(
 		TEXT("/Game/Prefabs/BP_Player.BP_Player_C")	
 	);
@@ -140,10 +140,44 @@ void AMyGameModeBase::BeginPlay()
 	StartLevel(EGameType::Rogue, MusicSys->GetCommonLibrary()->MusicList[0]);
 }
 
+void AMyGameModeBase::Tick(float DeltaTime)
+{
+	Super::Tick(DeltaTime);
+
+	AttackerList.RemoveAll([](ABaseNearEnemy* Enemy)
+	{
+		return !Enemy || Enemy->state != EEnemyState::Attack;
+	});
+
+	// 1초 간격으로 새 공격자 선정
+	AttackTickTimer -= DeltaTime;
+	if (AttackTickTimer > 0.f) return;
+	AttackTickTimer = AttackTickInterval;
+
+	// 슬롯 남아있으면 새 공격자 추가
+	while (AttackerList.Num() < AttackerSize)
+	{
+		// 현재 공격 중이지 않은 적 필터링
+		TArray<ABaseNearEnemy*> Candidates = EnemyArray.FilterByPredicate(
+			[&](ABaseNearEnemy* Enemy)
+			{
+				return Enemy 
+					&& Enemy->state != EEnemyState::Attack  // Attack 중인 애 제외
+					&& !AttackerList.Contains(Enemy);
+			});
+
+		if (Candidates.IsEmpty()) break;
+
+		// 랜덤으로 1명 선택
+		ABaseNearEnemy* Next = Candidates[FMath::RandRange(0, Candidates.Num() - 1)];
+		Next->EnterAttackMove();
+		AttackerList.Add(Next);
+	}
+}
+
 void AMyGameModeBase::StartLevel(EGameType type, FMusicEntry music)
 {
 	UMusicSubSystem* MusicSys = GetGameInstance()->GetSubsystem<UMusicSubSystem>();
-	
 	
 	//debug
 	MusicSys->PlayBGM(music.Event, music.BPM);
