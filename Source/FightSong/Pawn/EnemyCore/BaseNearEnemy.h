@@ -3,7 +3,9 @@
 #pragma once
 
 #include "CoreMinimal.h"
-#include "FightSong/Pawn/BasePawn.h"
+#include "FightSong/GameCore/WBP_KeyPrompt.h"
+#include "FightSong/GameCore/Attack/AttackLibrary.h"
+#include "FightSong/Pawn/BaseCharacter.h"
 #include "BaseNearEnemy.generated.h"
 
 UENUM(BlueprintType)
@@ -16,11 +18,13 @@ enum class EEnemyState : uint8
 	Follow,
 	TeaBagging,
 	FoolMove,
-	Watching
+	Watching,
+	Spawning,
+	Dead
 };
 
 UCLASS()
-class FIGHTSONG_API ABaseNearEnemy : public ABasePawn
+class FIGHTSONG_API ABaseNearEnemy : public ABaseCharacter
 {
 	GENERATED_BODY()
 	
@@ -38,17 +42,10 @@ private:
 	UFUNCTION(BlueprintCallable)
 	virtual void WatchingMove(float DeltaTime);
 	
-	UPROPERTY(EditAnywhere, Category="Enemy")
-	float ViewMinRadius = 450.f;
-	
-	UPROPERTY(EditAnywhere, Category="Enemy")
-	float ViewMaxRadius = 650.f;
-	
 	//Follow Move ----------------------------------------------------------
-	FVector FollowTargetLocation;
 	
 	UPROPERTY(EditAnywhere, Category="Enemy")
-	float FollowMoveSpeed = 230.0f;
+	float FollowMoveSpeed = 300.0f;
 	
 	void EnterFollowMove();
 	void EnterWatchingMove();
@@ -67,7 +64,7 @@ private:
 	float FoolMoveRadius = 500.0f;
 	
 	UPROPERTY(EditAnywhere, Category="Enemy")
-	float FoolMoveSpeed = 170.0f;
+	float FoolMoveSpeed = 235.0f;
 	
 	void EnterFoolMove();
 	
@@ -78,9 +75,22 @@ protected:
 	
 	float StateChangeTimer = 0.f;
 	float HittedWait = 3.f;
-	float AttackWait = 4.f;
 	float FoolWait = 3.f;
 	
+	float AttackWait = 5.f;
+	float AttackCoolTime = 0.f;
+	
+	UPROPERTY(EditAnywhere, Category="Enemy")
+	float ViewMinRadius = 525.f;
+	
+	UPROPERTY(EditAnywhere, Category="Enemy")
+	float ViewMaxRadius = 800.f;
+	
+	float SpawnElapsed = 0.f;
+
+	UPROPERTY(EditAnywhere, Category="Enemy|Spawn")
+	float SpawnDuration = 1.0f;
+
 	FRotator FoolTargetRot;
 	
 	void setRotateToTarget();
@@ -89,9 +99,6 @@ protected:
 	//state용
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Animation")
 	UAnimMontage* TeaBaggingMontage;
-	
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Animation")
-	UAnimMontage* AttackMontage;
 	
 	UPROPERTY()
 	APlayerController* PC;
@@ -108,8 +115,33 @@ protected:
 	
 	virtual void PlayAttackMontage() {};
 	
+	UFUNCTION()
+	void OnDeathMontageEnded(UAnimMontage* Montage, bool bInterrupted);
+
+	UAnimMontage* GetDeathMontage() const;
+
+	UPROPERTY()
+	TArray<TObjectPtr<UMaterialInstanceDynamic>> DissolveMats;
+
+	bool bDissolving = false;
+	float DissolveElapsed = 0.f;
+
+	UPROPERTY(EditAnywhere, Category="Combat|Death")
+	float DissolveDuration = 1.2f;
+	
 public : 
 	ABaseNearEnemy();
+	
+	void PlayExecutedReaction();
+	void StopMovementAndClearInput();
+	
+	bool bExecutablePrompt = false;
+
+	UPROPERTY(EditAnywhere, Category="Combat|Execution")
+	float ExecutableHealthRatio = 0.3f;
+	
+	UFUNCTION(BlueprintCallable)
+	void AttackPunch();
 	
 	UPROPERTY(EditAnywhere, BlueprintReadWrite)
 	bool CanMove = true;
@@ -119,6 +151,11 @@ public :
 	
 	UPROPERTY(BlueprintReadOnly)
 	float MoveForward;
+	
+	UPROPERTY(EditAnywhere, Category="Combat|Death")
+	TObjectPtr<UNiagaraSystem> DeathSparkleVFX;
+	
+	virtual void StartDissolve();
 
 	UPROPERTY(BlueprintReadOnly)
 	float MoveRight;
@@ -136,4 +173,30 @@ public :
 	void EnterAttackMove();
 	virtual void BeginPlay() override;
 	virtual void Tick(float DeltaTime) override;
+	bool canAttack = true;
+	
+	UPROPERTY(VisibleAnywhere)
+	TObjectPtr<UWidgetComponent> PromptWidget;
+
+	UPROPERTY()
+	TObjectPtr<UWBP_KeyPrompt> PromptRef;
+	
+	UFUNCTION(BlueprintCallable)
+	void ShowPrompt(bool bExecution);
+	
+	UFUNCTION(BlueprintCallable)
+	void HidePrompt();
+	
+	UPROPERTY(BlueprintReadOnly)
+	bool bBeingExecuted = false;
+	
+	bool IsExecutable() const
+	{
+		return bExecutablePrompt
+			&& state != EEnemyState::Dead
+			&& state != EEnemyState::Spawning;
+	}
+	
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Combat|Death")
+	TObjectPtr<UAnimMontage> ExecutedReactionMontage;
 };

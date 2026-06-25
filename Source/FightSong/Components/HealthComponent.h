@@ -37,12 +37,9 @@ public:
 
 	UFUNCTION(BlueprintCallable, Category = "Health")
 	void Heal(float Amount);
-
-	UFUNCTION(BlueprintPure, Category = "Health")
-	float GetHealthPercent() const
-	{
-		return MaxHealth > 0.f ? CurrentHealth / MaxHealth : 0.f;
-	}
+	
+	UPROPERTY(EditAnywhere, BlueprintReadWrite)
+	bool bIsDead = false;
 
 protected:
 	virtual void BeginPlay() override;
@@ -51,6 +48,4 @@ protected:
 	void HandleAnyDamage(AActor* DamagedActor, float Damage,
 		const UDamageType* DamageType, AController* Instigator, AActor* Causer);
 
-private:
-	bool bIsDead = false;
 };

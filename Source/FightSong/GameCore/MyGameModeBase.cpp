@@ -1,20 +1,85 @@
 #include "MyGameModeBase.h"
 
-#include "FightSong/Pawn/PlayerCore/PlayerPawn.h"
+#include "ToolWidgetsSlateTypes.h"
+#include "GameFramework/SpringArmComponent.h"
+#include "Camera/CameraComponent.h"
+#include "FightSong/Pawn/EnemyCore/EnemyPawn/SprintNearEnemy.h"
+#include "FightSong/Pawn/PlayerCore/PlayerCharacter.h"
 #include "FightSong/Sound/MusicLibrary.h"
 #include "FightSong/Sound/MusicSubSystem.h"
+#include "Score/ScoreSubSystem.h"
 
 AMyGameModeBase::AMyGameModeBase()
 {
 	PrimaryActorTick.bCanEverTick = true;
+	DefaultPawnClass = nullptr;
+}
 
-	static ConstructorHelpers::FClassFinder<APlayerPawn>PawnBPClass(
-		TEXT("/Game/Prefabs/BP_Player.BP_Player_C")	
-	);
-	
-	if (PawnBPClass.Succeeded())
+void AMyGameModeBase::BeginPlay()
+{
+	Super::BeginPlay();
+    
+	APlayerController* PC = GetWorld()->GetFirstPlayerController();
+	if (PC)
 	{
-		DefaultPawnClass = PawnBPClass.Class;
+		PC->bShowMouseCursor = false;
+		FInputModeGameOnly InputMode;
+		PC->SetInputMode(InputMode);
+		FSlateApplication::Get().SetAllUserFocusToGameViewport();
+	}
+    
+	MusicSys = GetGameInstance()->GetSubsystem<UMusicSubSystem>();
+	if (!MusicSys) return;
+    
+	UMusicLibrary* Lib = MusicSys->GetCommonLibrary();
+	if (!Lib || Lib->MusicList.IsEmpty()) return;
+	StartLevel(EGameType::Rogue, Lib->MusicList[0]);
+}
+
+void AMyGameModeBase::StartStageIntro()
+{
+	// 시퀀스 에셋이 없으면 연출 스킵하고 바로 스폰
+	if (!IntroSequence)
+	{
+		spawnLevel();
+		return;
+	}
+
+	// 연출 중 입력 차단
+	if (APlayerController* PC = GetWorld()->GetFirstPlayerController())
+	{
+		if (APawn* P = PC->GetPawn()) P->DisableInput(PC);
+	}
+
+	// 재생기 생성
+	FMovieSceneSequencePlaybackSettings Settings;
+	IntroSequencePlayer = ULevelSequencePlayer::CreateLevelSequencePlayer(
+		GetWorld(), IntroSequence, Settings, IntroSequenceActor);
+
+	if (IntroSequencePlayer)
+	{
+		IntroSequencePlayer->OnFinished.AddDynamic(this, &AMyGameModeBase::OnIntroFinished);
+		IntroSequencePlayer->Play();
+	}
+	else
+	{
+		// 생성 실패 시에도 게임은 진행되게
+		spawnLevel();
+	}
+}
+
+void AMyGameModeBase::OnIntroFinished()
+{
+	spawnLevel();
+
+	if (APlayerController* PC = GetWorld()->GetFirstPlayerController())
+	{
+		if (APawn* P = PC->GetPawn()) P->EnableInput(PC);
+
+		// 혹시 모를 입력 모드/뷰 복구
+		FInputModeGameOnly InputMode;
+		PC->SetInputMode(InputMode);
+		// 시네카메라 썼으면 여기서 SetViewTargetWithBlend로 플레이어 복귀
 	}
 }
 
@@ -33,22 +98,30 @@ void AMyGameModeBase::spawnIdxToEnemyPawn(int TypeIdx)
     
 	if (Enemy)
 	{
+		Enemy->SpawnDefaultController();
 		EnemyArray.Push(Enemy);
 	}
 }
 
 void AMyGameModeBase::spawnLevel()
 {
+	//스폰 확률 저장용
 	TArray<float> SpawnThresholdArr;
+	
+	//현재 몇 스테이지인 지 ui에 표기
+	currentLevel++;
+	FString Text = FString::Printf(TEXT("스테이지 : %d"), currentLevel);
+	OnShowFadeText.Broadcast(Text);
+	
+	//스폰 시 각 enemy가 스폰될 확률을 계산
 	SpawnThresholdArr.Init(0.0f, ENEMY_TYPE_MAX);
-
 	SpawnThresholdArr[0] = CurrentLevelSpawnRatio[0];
-
 	for (int32 i = 1; i < ENEMY_TYPE_MAX; ++i)
 	{
 		SpawnThresholdArr[i] = SpawnThresholdArr[i - 1] + CurrentLevelSpawnRatio[i];
 	}
 	
+	//계산한 확률을 기반으로 spawn
 	int32 SpawnCount = FMath::FloorToInt(CurrentLevelSpawnAmount);
 	for (int32 i = 0; i < SpawnCount; i++)
 	{
@@ -76,13 +149,39 @@ void AMyGameModeBase::PlusLevel()
 
 void AMyGameModeBase::CheckClear()
 {	
-	UE_LOG(LogTemp, Warning, TEXT("checkclear - remaining: %d"), EnemyArray.Num());
 	if (EnemyArray.IsEmpty())
 	{
-		UE_LOG(LogTemp, Warning, TEXT("empty"));
 		ResetSpawnPoints();
 		spawnLevel();
 	}
+}
+
+void AMyGameModeBase::startScoreFeed(EScoreFeedType type, int score)
+{
+	FString sb;
+    
+	switch (type)
+	{
+	case EScoreFeedType::Evasion :
+		sb = FString::Printf(TEXT("회피 : %d"), score);
+		break;
+	case EScoreFeedType::Beat:
+		beatCount++;
+		scoreRatio = 1.f + FMath::Loge(static_cast<float>(beatCount)) / FMath::Loge(20.f);
+		GameScore += score * scoreRatio;
+		
+		OnShowBeat.Broadcast(beatCount);
+		OnShowBeatRatio.Broadcast(scoreRatio);
+		OnShowScore.Broadcast(GameScore);
+		
+		sb = FString::Printf(TEXT("비트 %d"), score);
+		break;
+	default:
+		sb = FString::Printf(TEXT("%d"), score);
+		break;
+	}
+    
+	OnScoreFeedText.Broadcast(sb);
 }
 
 FVector AMyGameModeBase::GetSpawnPos()
@@ -131,18 +230,36 @@ void AMyGameModeBase::ResetSpawnPoints()
 	SpawnedLocations.Empty();
 }
 
-void AMyGameModeBase::BeginPlay()
-{
-	Super::BeginPlay();
-
-	//debug
-	UMusicSubSystem* MusicSys = GetGameInstance()->GetSubsystem<UMusicSubSystem>();
-	StartLevel(EGameType::Rogue, MusicSys->GetCommonLibrary()->MusicList[0]);
-}
-
 void AMyGameModeBase::Tick(float DeltaTime)
 {
 	Super::Tick(DeltaTime);
+	
+	//플레이어 사망, 결과 창 표기 시 연출
+	if (bEndSlowing)
+	{
+		float RealDelta = DeltaTime / UGameplayStatics::GetGlobalTimeDilation(GetWorld());
+		EndSlowElapsed += RealDelta;
+		float Alpha = FMath::Clamp(EndSlowElapsed / EndSlowDuration, 0.f, 1.f);
+
+		// 시간
+		float Dilation = FMath::Lerp(1.0f, 0.4f, Alpha);
+		UGameplayStatics::SetGlobalTimeDilation(GetWorld(), Dilation);
+
+		if (APlayerController* PC = GetWorld()->GetFirstPlayerController())
+		{
+			if (APlayerCharacter* Player = Cast<APlayerCharacter>(PC->GetPawn()))
+			{
+				// 채도
+				float Sat = FMath::Lerp(1.f, 0.4f, Alpha);
+				Player->Camera->PostProcessSettings.bOverride_ColorSaturation = true;
+				Player->Camera->PostProcessSettings.ColorSaturation = FVector4(Sat, Sat, Sat, 1.f);
+				Player->SpringArm->TargetArmLength = FMath::Lerp(400.f, 200.f, Alpha);
+			}
+		}
+
+		if (Alpha >= 1.f) { bEndSlowing = false; ShowResultScreen(); }
+		return;
+	}
 
 	AttackerList.RemoveAll([](ABaseNearEnemy* Enemy)
 	{
@@ -163,6 +280,9 @@ void AMyGameModeBase::Tick(float DeltaTime)
 			{
 				return Enemy 
 					&& Enemy->state != EEnemyState::Attack  // Attack 중인 애 제외
+					&& Enemy->state != EEnemyState::Hitted	// Hitted 중인 애 제외
+					&& Enemy->state != EEnemyState::TeaBagging
+					&& Enemy->canAttack	//attack 중인애
 					&& !AttackerList.Contains(Enemy);
 			});
 
@@ -175,22 +295,76 @@ void AMyGameModeBase::Tick(float DeltaTime)
 	}
 }
 
+float AMyGameModeBase::GetLastBGM()
+{
+	float Result = MusicSys->GetBGMRemainingSeconds();
+	if (Result <= 0.f) StartGameEnd();
+	return Result;
+}
+
+void AMyGameModeBase::StartGameEnd()
+{
+	if (bEndSlowing) return;
+	bEndSlowing = true;
+	EndSlowElapsed = 0.f;
+	if (UScoreSubsystem* SS = GetGameInstance()->GetSubsystem<UScoreSubsystem>())
+	{
+		ResultIdx = SS->SaveScore(GameScore, GetRandomPlayerName());
+		ResultEntry = SS->GetAround(ResultIdx, RANK_DISPLAY_RANGE);
+	}
+}
+
+FString AMyGameModeBase::GetRandomPlayerName()
+{
+	// 0 ~ Max-1 중 랜덤
+	int32 RandIdx = FMath::RandRange(0, (int32)EPlayerName::Max - 1);
+	EPlayerName Picked = (EPlayerName)RandIdx;
+
+	switch (Picked)
+	{
+	case EPlayerName::HungryHippo: return TEXT("배고픈 하마");
+	case EPlayerName::SleepyLion:  return TEXT("졸린 사자");
+	case EPlayerName::AngryCat:    return TEXT("화난 고양이");
+	case EPlayerName::LazyPanda:   return TEXT("게으른 판다");
+	case EPlayerName::BraveFox:    return TEXT("용감한 여우");
+	case EPlayerName::SilentWolf:  return TEXT("조용한 늑대");
+	case EPlayerName::HappyBear:   return TEXT("행복한 곰");
+	default:                       return TEXT("이름없음");
+	}
+}
+
+void AMyGameModeBase::ShowResultScreen()
+{
+	APlayerController* PC = GetWorld()->GetFirstPlayerController();
+	if (!PC) return;
+
+	// dilation은 1.0 유지하고 Pause로 멈추는 게 자연스러움
+	UGameplayStatics::SetGlobalTimeDilation(GetWorld(), 1.f);  // 원복
+
+	if (APawn* Pawn = PC->GetPawn())
+		Pawn->DisableInput(PC);
+
+	UGameplayStatics::SetGamePaused(GetWorld(), true);
+	if (MusicSys) MusicSys->StopBGM();
+
+	if (ResultWidgetClass)
+	{
+		ResultWidget = CreateWidget<UUserWidget>(GetWorld(), ResultWidgetClass);
+		if (ResultWidget)
+		{
+			ResultWidget->AddToViewport();
+			FInputModeUIOnly InputMode;
+			InputMode.SetWidgetToFocus(ResultWidget->TakeWidget());
+			PC->SetInputMode(InputMode);
+			PC->bShowMouseCursor = true;
+		}
+	}
+}
+
 void AMyGameModeBase::StartLevel(EGameType type, FMusicEntry music)
 {
-	UMusicSubSystem* MusicSys = GetGameInstance()->GetSubsystem<UMusicSubSystem>();
-	
-	//debug
-	MusicSys->PlayBGM(music.Event, music.BPM);
-	spawnLevel();
-	
-	//추후 개발용
-	// switch (type)
-	// {
-	// 	case EGameType::Rogue:
-	// 		StartRogue();
-	// 		break;
-	// 	case EGameType::Infinity:
-	// 		StartInfinity();
-	// 		break;	
-	// }
+	currentLevel = 0;
+	MusicSys->PlayBGM(MusicSys->GetCommonLibrary()->MusicList[MusicSys->CurrentMusicIdx].Event);
+
+	StartStageIntro();
 }

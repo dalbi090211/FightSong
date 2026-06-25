@@ -7,9 +7,8 @@ void ANormalNearEnemy::PlayAttackMontage()
 
 void ANormalNearEnemy::AttackMove(float DeltaTime)
 {
-	if (bIsAttacking) return; // 몽타주 재생 중
-
 	float Distance = FVector::Distance(PC->GetPawn()->GetActorLocation(), GetActorLocation());
+	
 	if (Distance > AttackRadius)
 	{
 		InputDirection = PC->GetPawn()->GetActorLocation() - GetActorLocation();
@@ -17,9 +16,11 @@ void ANormalNearEnemy::AttackMove(float DeltaTime)
 	}
 	else
 	{
+		UE_LOG(LogTemp, Warning, TEXT("Normal Attack Start"));
 		InputDirection = FVector::ZeroVector;
+		CurAttack = NormalAttack;
 		bIsAttacking = true;
-		AnimInst->Montage_Play(AttackMontage);
+		StartAttackMontage(NormalAttack->Montage);
 		state = EEnemyState::Null;
 	}
 }

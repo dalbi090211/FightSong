@@ -12,29 +12,28 @@ struct FMusicEntry
 {
 	GENERATED_BODY()
     
-	UPROPERTY(EditAnywhere)
+	UPROPERTY(EditAnywhere, BlueprintReadOnly)
 	TObjectPtr<UFMODEvent> Event;
     
-	UPROPERTY(EditAnywhere)
-	float BPM = 120.f;
-    
-	UPROPERTY(EditAnywhere)
+	UPROPERTY(EditAnywhere, BlueprintReadOnly)
 	FString DisplayName;
 };
 
 UCLASS()
 class FIGHTSONG_API UMusicLibrary : public UDataAsset
 {
-	GENERATED_BODY()
+	GENERATED_BODY()	
     
 public:
-	UPROPERTY(EditAnywhere, Category="Music")
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Music")
 	FMusicEntry TitleBGM;
     
-	UPROPERTY(EditAnywhere, Category="Music")
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Music")
 	TArray<FMusicEntry> MusicList;
 	
-	UPROPERTY(EditAnywhere, Category="Music")
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Music")
 	FMusicEntry ResultBGM;
     
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Music")
+	FMusicEntry Metronome;
 };

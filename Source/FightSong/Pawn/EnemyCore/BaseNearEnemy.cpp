@@ -1,10 +1,47 @@
 #include "BaseNearEnemy.h"
 
+#include "NiagaraFunctionLibrary.h"
 #include "FightSong/GameCore/MyGameModeBase.h"
+#include "GameFramework/CharacterMovementComponent.h"
+#include "FightSong/Pawn/PlayerCore/PlayerCharacter.h"
+#include "Components/CapsuleComponent.h"
+#include "Components/WidgetComponent.h"
+#include "FightSong/GameCore/WBP_KeyPrompt.h"
+#include "Kismet/GameplayStatics.h"
 
 ABaseNearEnemy::ABaseNearEnemy()
 {
+	GetCharacterMovement()->bRunPhysicsWithNoController = true;
 	
+	// 생성자 — HPBar보다 위에
+	PromptWidget = CreateDefaultSubobject<UWidgetComponent>(TEXT("PromptWidget"));
+	PromptWidget->SetupAttachment(GetCapsuleComponent());
+	PromptWidget->SetRelativeLocation(FVector(0.f, 0.f, 160.f));   // HP바(120)보다 위
+	PromptWidget->SetWidgetSpace(EWidgetSpace::Screen);
+	PromptWidget->SetVisibility(false);   // 기본 숨김
+}
+
+void ABaseNearEnemy::PlayExecutedReaction()
+{
+	if (ExecutedReactionMontage && AnimInst)
+	{
+		HidePrompt();
+	
+		// --- 논리적 제외: 즉시 ---
+		state = EEnemyState::Dead;          // FSM 정지 (switch에 Dead 케이스 추가, 아무것도 안 함)
+		bIsAttacking = false;
+		InputDirection = FVector::ZeroVector;
+		HPBarWidget->SetVisibility(false);
+		
+		AnimInst->StopAllMontages(0.f);
+		AnimInst->Montage_Play(ExecutedReactionMontage);
+	}
+}
+
+void ABaseNearEnemy::StopMovementAndClearInput()
+{
+	InputDirection = FVector::ZeroVector;
+	bIsAttacking = false;
 }
 
 void ABaseNearEnemy::BeginPlay()
@@ -12,22 +49,117 @@ void ABaseNearEnemy::BeginPlay()
 	Super::BeginPlay();
 	PC = GetWorld()->GetFirstPlayerController();
 	setRotateToTarget();
+	
+	for (UMaterialInstanceDynamic* Mat : DissolveMats)
+	{
+		if (Mat) Mat->SetScalarParameterValue(TEXT("DissolveAmount"), 1.f);
+	}
+	
+	PromptRef = Cast<UWBP_KeyPrompt>(PromptWidget->GetUserWidgetObject());
+
+	// 스폰 중 보호: 충돌 끄기 (생성 중인 적이 맞거나 길을 막지 않게)
+	GetCapsuleComponent()->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	SpawnElapsed = -FMath::FRandRange(0.f, 0.8f);
+	state = EEnemyState::Spawning;
+
+	// 등장 입자 — 사망 것 재활용
+	if (DeathSparkleVFX)
+	{
+		UNiagaraComponent* NC = UNiagaraFunctionLibrary::SpawnSystemAttached(
+			DeathSparkleVFX, GetMesh(), NAME_None,
+			FVector::ZeroVector, FRotator::ZeroRotator,
+			EAttachLocation::SnapToTarget, true);
+		if (NC)
+		{
+			UNiagaraFunctionLibrary::OverrideSystemUserVariableSkeletalMeshComponent(
+				NC, TEXT("SkeletalMesh"), GetMesh());
+		}
+	}
+	
+	//본체
+	for (int32 i = 0; i < GetMesh()->GetNumMaterials(); ++i)
+	{
+		if (UMaterialInstanceDynamic* Mat = GetMesh()->CreateAndSetMaterialInstanceDynamic(i))
+		{
+			DissolveMats.Add(Mat);
+		}
+	}
+
+	//아웃라인 (GetMesh 자식 순회)
+	TArray<USceneComponent*> MeshChildren;
+	GetMesh()->GetChildrenComponents(false, MeshChildren);
+	for (USceneComponent* Child : MeshChildren)
+	{
+		if (USkeletalMeshComponent* OutlineComp = Cast<USkeletalMeshComponent>(Child))
+		{
+			for (int32 i = 0; i < OutlineComp->GetNumMaterials(); ++i)
+			{
+				if (UMaterialInstanceDynamic* Mat = OutlineComp->CreateAndSetMaterialInstanceDynamic(i))
+				{
+					DissolveMats.Add(Mat);
+				}
+			}
+		}
+	}
+}
+
+void ABaseNearEnemy::AttackPunch()
+{
+	FVector SocketLocation = GetMesh()->GetSocketLocation(FName("HandGrip_R"));
+	FQuat SocketRotation = GetMesh()->GetSocketQuaternion(FName("HandGrip_R"));
+
+	FCollisionShape Sphere = FCollisionShape::MakeSphere(15.f); // 주먹 크기
+
+	FHitResult Hit;
+	FCollisionQueryParams Params;
+	Params.AddIgnoredActor(this);
+
+	bool bHit = GetWorld()->SweepSingleByChannel(
+		Hit,
+		SocketLocation,
+		SocketLocation, // 이동 없이 제자리 체크
+		SocketRotation,
+		ECC_Pawn,
+		Sphere,
+		Params
+	);
+
+	if (bHit)
+	{
+		if (APlayerCharacter* Player = Cast<APlayerCharacter>(Hit.GetActor()))
+		{
+			if (Player->bIsEvade) return;
+			Player->PlayHitReaction(CurAttack->HitReactionType);
+			UGameplayStatics::ApplyDamage(
+				Player,
+				CurAttack->Damage,
+				GetController(),
+				this,
+				UDamageType::StaticClass()
+			);
+		}
+	}
 }
 
 void ABaseNearEnemy::ResultMoveOffset(float DeltaTime)
 {
 	if (!InputDirection.IsNearlyZero())
 	{
+		// 이동 필요할 때 Walking 모드로 강제 설정
+		if (GetCharacterMovement()->MovementMode == MOVE_None)
+		{
+			GetCharacterMovement()->SetMovementMode(MOVE_Walking);
+		}
+
 		FVector WorldMoveDir = InputDirection.GetSafeNormal();
 		WorldMoveDir.Z = 0.f;
 
-		// 에너미 로컬 기준으로 변환
 		FVector LocalDir = GetActorRotation().UnrotateVector(WorldMoveDir);
 		MoveForward = LocalDir.X;
 		MoveRight = LocalDir.Y;
 
-		CurrentVelocity = WorldMoveDir * MoveSpeed;
-		AddActorWorldOffset(CurrentVelocity * DeltaTime, false);
+		GetCharacterMovement()->MaxWalkSpeed = MoveSpeed;
+		AddMovementInput(WorldMoveDir, 1.0f);
 	}
 	else
 	{
@@ -39,20 +171,102 @@ void ABaseNearEnemy::ResultMoveOffset(float DeltaTime)
 
 void ABaseNearEnemy::HandleDeath()
 {
+	
 	Super::HandleDeath();
-	UE_LOG(LogTemp, Warning, TEXT("Death"));
+	HidePrompt();
+	
+	// --- 논리적 제외: 즉시 ---
+	state = EEnemyState::Dead;          // FSM 정지 (switch에 Dead 케이스 추가, 아무것도 안 함)
+	bIsAttacking = false;
+	InputDirection = FVector::ZeroVector;
+
+	// 게임모드 탐색에서 제외 — 타겟팅이 죽은 적을 잡지 않도록
 	if (AMyGameModeBase* GM = Cast<AMyGameModeBase>(GetWorld()->GetAuthGameMode()))
 	{
-		UE_LOG(LogTemp, Warning, TEXT("Remove"));
 		GM->EnemyArray.Remove(this);
 		GM->CheckClear();
 	}
-	Destroy();
+
+	// 충돌 제외 — 시체가 플레이어 이동/공격 판정을 막지 않도록
+	GetCapsuleComponent()->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	SetActorEnableCollision(false);
+	HPBarWidget->SetVisibility(false);
+
+	// --- 연출: 사망 몽타주 재생 ---
+	UAnimMontage* DeathMontage = GetDeathMontage();   // 아래 2번
+	if (DeathMontage && AnimInst)
+	{
+		AnimInst->StopAllMontages(0.f);
+		AnimInst->Montage_Play(DeathMontage);
+
+		FOnMontageEnded EndDelegate;
+		EndDelegate.BindUObject(this, &ABaseNearEnemy::OnDeathMontageEnded);
+		AnimInst->Montage_SetEndDelegate(EndDelegate, DeathMontage);
+	}
+	else
+	{
+		StartDissolve();   // 몽타주 없으면 바로 연기 연출로
+	}
 }
+
+void ABaseNearEnemy::OnDeathMontageEnded(UAnimMontage* Montage, bool bInterrupted)
+{
+	GetMesh()->bPauseAnims = true;
+	StartDissolve();
+}
+
+UAnimMontage* ABaseNearEnemy::GetDeathMontage() const
+{
+	if (LastHitReactionType == EHitReactionType::Execution && ExecutionDeathMontage)
+	{
+		return ExecutionDeathMontage;
+	}
+	return NormalDeathMontage;
+}
+
+void ABaseNearEnemy::StartDissolve()
+{
+	if (bDissolving) return;
+	bDissolving = true;
+	DissolveElapsed = 0.f;
+
+	if (DeathSparkleVFX)
+	{
+		UNiagaraComponent* NC = UNiagaraFunctionLibrary::SpawnSystemAttached(
+			DeathSparkleVFX, GetMesh(), NAME_None,
+			FVector::ZeroVector, FRotator::ZeroRotator,
+			EAttachLocation::SnapToTarget, /*bAutoDestroy=*/true);
+
+		if (NC)
+		{
+			UNiagaraFunctionLibrary::OverrideSystemUserVariableSkeletalMeshComponent(
+				NC, TEXT("SkeletalMesh"), GetMesh());
+		}
+	}
+}
+
 
 void ABaseNearEnemy::HandleHealthChanged(float NewHealth, float MaxHealth)
 {
-	state = EEnemyState::Hitted;
+	if (state == EEnemyState::Spawning) return;
+	if (HealthComp && HealthComp->bIsDead)
+	{
+		Super::HandleHealthChanged(NewHealth, MaxHealth);   // HP바 갱신만
+		return;
+	}
+	if (bBeingExecuted) 
+	{
+		Super::HandleHealthChanged(NewHealth, MaxHealth);   // HP 갱신만, Hitted 전이 금지
+		return;
+	}
+	if (!bExecutablePrompt && MaxHealth > 0.f
+	&& (NewHealth / MaxHealth) <= ExecutableHealthRatio)
+	{
+		bExecutablePrompt = true;
+		ShowPrompt(true);   // E 배지
+	}
+	EnterHittedMove();
+	InputDirection = FVector::ZeroVector;
 	Super::HandleHealthChanged(NewHealth, MaxHealth);
 }
 
@@ -62,7 +276,6 @@ void ABaseNearEnemy::FollowMove(float DeltaTime)
 	FVector MyLocation = GetActorLocation();
 	float Distance = FVector::Distance(PlayerLocation, MyLocation);
 
-	// 시야 밖으로 나가면 Idle로 복귀
 	if (Distance <= ViewMinRadius)
 	{
 		SetIdle();
@@ -158,11 +371,18 @@ void ABaseNearEnemy::EnterWatchingMove()
 
 void ABaseNearEnemy::EnterAttackMove()
 {
+	if (state == EEnemyState::Spawning || state == EEnemyState::Dead || HealthComp->bIsDead)
+	{
+		return;   // 스폰 중·사망한 적은 공격 지명 무시
+	}
+	
 	setRotateToTarget();
 	StateChangeTimer = 0.f;
 	state = EEnemyState::Attack;
-	bIsAttacking = true;
 	PlayAttackMontage();
+	
+	canAttack = false;	//나중에 attackend같은 virtual override 함수 만들어서 정의
+	AttackCoolTime = 0.f;
 }
 
 void ABaseNearEnemy::EnterHittedMove()
@@ -218,15 +438,16 @@ void ABaseNearEnemy::FoolMove(float DeltaTime)
 }
 
 void ABaseNearEnemy::IdleMove(float DeltaTime){
+	
 	float Rand = FMath::FRandRange(0.f, 1.f);
 	
 	if (checkPlayerFollow()) return;
 	
-	if (Rand < 0.6f)
+	if (Rand < 0.3f)
 	{
 		EnterWatchingMove();
 	}
-	else if (Rand < 0.7f)
+	else if (Rand < 0.6f)
 	{
 		state = EEnemyState::TeaBagging;
 	}
@@ -239,8 +460,28 @@ void ABaseNearEnemy::IdleMove(float DeltaTime){
 //만들고 나서 왜 이렇게 만들면 안되는지 깨달음.
 void ABaseNearEnemy::Tick(float DeltaTime)
 {
-	ApplyGravity(DeltaTime);
-	if (!CanMove) return;
+	Super::Tick(DeltaTime);
+	
+	// 사망 상태: 디졸브만 진행, FSM/이동 전부 차단
+	if (state == EEnemyState::Dead)
+	{
+		if (bDissolving)
+		{
+			DissolveElapsed += DeltaTime;
+			const float Alpha = DissolveElapsed / DissolveDuration;
+
+			for (UMaterialInstanceDynamic* Mat : DissolveMats)
+			{
+				if (Mat) Mat->SetScalarParameterValue(TEXT("DissolveAmount"), Alpha);
+			}
+
+			if (Alpha >= 1.f)
+			{
+				Destroy();
+			}
+		}
+		return;   // 아래 FSM/ResultMoveOffset 도달 차단
+	}
 	
 	switch (state)
 	{
@@ -274,6 +515,31 @@ void ABaseNearEnemy::Tick(float DeltaTime)
 		case EEnemyState::Watching :
 			WatchingMove(DeltaTime);
 			break;
+		case EEnemyState::Spawning :
+			SpawnElapsed += DeltaTime;
+			const float Alpha = 1.f - FMath::Clamp(SpawnElapsed / SpawnDuration, 0.f, 1.f);
+			for (UMaterialInstanceDynamic* Mat : DissolveMats)
+			{
+				if (Mat) Mat->SetScalarParameterValue(TEXT("DissolveAmount"), Alpha);
+			}
+
+			if (SpawnElapsed >= SpawnDuration)
+			{
+				GetCapsuleComponent()->SetCollisionEnabled(ECollisionEnabled::QueryAndPhysics);  // 복구
+				SetIdle();   // AI 가동
+			}
+			return;
 	}
 	ResultMoveOffset(DeltaTime);
+}
+
+void ABaseNearEnemy::ShowPrompt(bool bExecution)
+{
+	if (PromptRef) PromptRef->SetPromptMode(bExecution);
+	if (PromptWidget) PromptWidget->SetVisibility(true);
+}
+
+void ABaseNearEnemy::HidePrompt()
+{
+	if (PromptWidget) PromptWidget->SetVisibility(false);
 }

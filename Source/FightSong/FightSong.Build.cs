@@ -8,9 +8,21 @@ public class FightSong : ModuleRules
 	{
 		PCHUsage = PCHUsageMode.UseExplicitOrSharedPCHs;
 	
-		PublicDependencyModuleNames.AddRange(new string[] { "Core", "CoreUObject", "Engine", "InputCore", "EnhancedInput", "FMODStudio", "AIModule" });
+		PublicDependencyModuleNames.AddRange(new string[]
+		{
+			"Core", 
+			"CoreUObject", 
+			"Engine", 
+			"InputCore", 
+			"EnhancedInput", 
+			"FMODStudio", 
+			"AIModule",
+			"UMG",
+			"Slate",
+			"SlateCore"
+		});
 
-		PrivateDependencyModuleNames.AddRange(new string[] {  });
+		PrivateDependencyModuleNames.AddRange(new string[] { "Niagara", "LevelSequence", "MovieScene" });
 		
 		PrivateDependencyModuleNames.AddRange(new string[] { "FMODStudio" });
 

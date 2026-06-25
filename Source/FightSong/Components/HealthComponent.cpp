@@ -8,7 +8,7 @@ UHealthComponent::UHealthComponent()
 void UHealthComponent::BeginPlay()
 {
 	Super::BeginPlay();
-
+	
 	CurrentHealth = MaxHealth;
 
 	// 소유 액터의 데미지 이벤트에 자동 구독
