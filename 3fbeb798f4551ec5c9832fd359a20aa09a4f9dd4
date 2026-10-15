@@ -1,0 +1,6 @@
+
+[/Script/CommonUI.CommonUISettings]
+CommonButtonAcceptKeyHandling=TriggerClick
+
+[/Script/EngineSettings.GeneralProjectSettings]
+ProjectID=2A4BF78A4AE3E078223C579D3CF66476
