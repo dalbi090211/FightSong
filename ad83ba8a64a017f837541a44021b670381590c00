@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<objects serializationModel="Studio.02.03.00">
+	<object class="ParameterPreset" id="{40f071ce-65fd-410c-9f23-3c267abc2c09}">
+		<property name="name">
+			<value>MusicSpeedFloat</value>
+		</property>
+		<relationship name="folder">
+			<destination>{35475770-90d6-4852-a340-59b556ff8faf}</destination>
+		</relationship>
+		<relationship name="parameter">
+			<destination>{ba689225-9b42-40f0-8908-734c474ca2a0}</destination>
+		</relationship>
+	</object>
+	<object class="GameParameter" id="{ba689225-9b42-40f0-8908-734c474ca2a0}">
+		<property name="initialValue">
+			<value>0</value>
+		</property>
+		<relationship name="automators">
+			<destination>{f3c1d390-4b44-44bd-94cc-0f1f6fa57f40}</destination>
+		</relationship>
+	</object>
+	<object class="Automator" id="{f3c1d390-4b44-44bd-94cc-0f1f6fa57f40}">
+		<property name="nameOfPropertyBeingAutomated">
+			<value>cursorPosition</value>
+		</property>
+	</object>
+</objects>
