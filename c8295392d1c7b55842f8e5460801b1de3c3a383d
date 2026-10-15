@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<objects serializationModel="Studio.02.03.00">
+	<object class="ParameterPreset" id="{1033ca19-8bb9-425a-8617-4e7f0a7b14bb}">
+		<property name="name">
+			<value>PitchLevel</value>
+		</property>
+		<relationship name="folder">
+			<destination>{35475770-90d6-4852-a340-59b556ff8faf}</destination>
+		</relationship>
+		<relationship name="parameter">
+			<destination>{7eeabf1b-2077-4103-a919-a21db78b6afe}</destination>
+		</relationship>
+	</object>
+	<object class="GameParameter" id="{7eeabf1b-2077-4103-a919-a21db78b6afe}">
+		<property name="parameterType">
+			<value>1</value>
+		</property>
+		<property name="maximum">
+			<value>6</value>
+		</property>
+		<property name="initialValue">
+			<value>0</value>
+		</property>
+	</object>
+</objects>
