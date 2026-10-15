@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<objects serializationModel="Studio.02.03.00">
+	<object class="AudioFile" id="{af5c63da-92b7-42a8-8da7-5ffda4296233}">
+		<property name="assetPath">
+			<value>Ido Maimon - NYC.mp3</value>
+		</property>
+		<property name="isStreaming">
+			<value>true</value>
+		</property>
+		<property name="frequencyInKHz">
+			<value>44.0999985</value>
+		</property>
+		<property name="channelCount">
+			<value>2</value>
+		</property>
+		<property name="length">
+			<value>218.61877551020407</value>
+		</property>
+		<relationship name="masterAssetFolder">
+			<destination>{b27b1a63-4056-4882-a091-162572b68d3f}</destination>
+		</relationship>
+	</object>
+</objects>
