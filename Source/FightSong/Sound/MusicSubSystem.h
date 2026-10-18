@@ -45,7 +45,7 @@ public:
 	void PlaySFXAtLocation(UFMODEvent* Event, FVector Location);
 	
 	UFUNCTION(BlueprintCallable, Category="Music")
-	void PlayParameterSFXAtLocation(UFMODEvent* Event, FVector Location, FName ParamName, float ParamValue)
+	void PlayParameterSFXAtLocation(UFMODEvent* Event, FVector Location, FName ParamName, float ParamValue);
 	
 	virtual void Tick(float DeltaTime) override;
 	virtual TStatId GetStatId() const override { RETURN_QUICK_DECLARE_CYCLE_STAT(UMusicSubSystem, STATGROUP_Tickables); }
